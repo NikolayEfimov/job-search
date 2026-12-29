@@ -1,0 +1,11 @@
+{
+  "name": "jobshare-local",
+  "private": true,
+  "scripts": {
+    "assets": "node assets.mjs",
+    "test": "node --test test_match.mjs"
+  },
+  "dependencies": {
+    "pdfjs-dist": "6.5.438"
+  }
+}

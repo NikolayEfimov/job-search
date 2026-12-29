@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="{{ url_for('static',filename='icon.svg') }}">
+<title>Open Job Search</title>
+<link rel="stylesheet" href="{{ url_for('static',filename='match.css') }}">
+<script type="module" src="{{ url_for('static',filename='enter.mjs') }}"></script></head>
+<body><main class="entry">
+<div class="brand"><i aria-hidden="true"></i>Job Search</div>
+<section class="box">
+<h1>{{ 'Invalid local link' if error else 'Find your match' }}</h1>
+<p>{{ 'Use the link for the current run or restart the app.' if error else 'Run the launcher and open the local link it generates.' }}</p>
+<form method="post">
+<input type="hidden" name="csrf" value="{{ session.csrf }}">
+<label>Local link<input type="password" id="link" autocomplete="off" required maxlength="640"></label>
+<input type="hidden" name="invite" id="invite">
+<button class="primary">Open matcher →</button></form>
+<noscript>Turn on JavaScript to read your CV on this device.</noscript>
+</section>
+</main></body></html>

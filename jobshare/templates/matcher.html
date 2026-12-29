@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="{{ url_for('static',filename='icon.svg') }}">
+<title>Job Search · CV matcher</title>
+  <link rel="stylesheet" href="{{ url_for('static',filename='match.css') }}">
+  {% if not jobs and busy %}<meta http-equiv="refresh" content="3">{% endif %}
+</head>
+<body>
+<header><div class="wrap bar">
+  <div class="brand"><i aria-hidden="true"></i>Job Search</div>
+  <span class="privacy"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/></svg>Local only</span>
+</div></header>
+<main class="wrap">
+{% if not jobs %}
+<section class="box loading"><p class="eyebrow">EMPLOYER BOARDS</p>
+<h1>{{ 'Looking for openings…' if busy else 'No boards available' }}</h1>
+<p>{{ 'Reading public job boards. This page refreshes automatically.' if busy else 'Check your connection and restart the app to retry. Existing listings stay in the local cache.' }}</p>
+{% if loaded %}<p>{{ loaded }} listings loaded. <a href="?ready=1">Start with these →</a></p>{% endif %}
+</section>
+{% else %}
+<noscript>Enable JavaScript to process your CV in this browser.</noscript>
+<section id="start" class="intro">
+  <div class="pitch">
+    <p class="eyebrow"><span class="pulse"></span>{{ '{:,}'.format(jobs|length) }} jobs · {{ companies }} employers</p>
+    <h1>Find work that<br><em>fits your skills.</em></h1>
+    <p>Compare your CV with job postings from employer boards. See what matches and what to check before you apply.</p>
+    <div class="assurance"><b>Private by design</b><br>Your CV stays in this tab. No account, AI service or document upload.</div>
+  </div>
+  <div class="box upload">
+    <div class="tabs" aria-label="CV input">
+      <button id="filetab" aria-pressed="true">Choose a file</button>
+      <button id="texttab" aria-pressed="false">Paste text</button>
+    </div>
+    <div id="drop">
+      <svg width="66" height="68" viewBox="0 0 66 68" aria-hidden="true" fill="none"><g transform="rotate(-12 33 34)"><rect x="9" y="8" width="41" height="53" rx="5" fill="#cfe97e" stroke="#15493e" stroke-width="1.7"/></g><rect x="18" y="4" width="40" height="53" rx="5" fill="white" stroke="#15493e" stroke-width="2"/><path d="M26 16h13M26 25h23M26 32h18M26 39h9" stroke="#15493e" stroke-width="2.4" stroke-linecap="round"/><circle cx="49" cy="48" r="13" fill="#15493e"/><path d="m43 48 4 4 8-9" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <h2>Drop your CV here</h2><p>PDF, DOCX or TXT · Up to 5 MB</p>
+      <input id="file" type="file" accept=".pdf,.docx,.txt" hidden>
+      <button id="choose" class="primary">Choose CV →</button>
+    </div>
+    <div id="paste" hidden>
+      <label for="cv">CV text</label>
+      <textarea autocomplete="off" spellcheck="false" id="cv" maxlength="160000" placeholder="Paste your experience, skills and job titles…"></textarea>
+      <button class="primary" id="read">Find matches →</button>
+    </div>
+    <p id="status" role="status"></p>
+    <button class="plain" id="manual">Set my role and skills manually →</button>
+  </div>
+</section>
+<section id="results" hidden>
+  <div class="bar resultTitle"><h1>Your matches</h1><button id="reset" class="plain">Clear &amp; start over</button></div>
+  <div class="grid">
+    <aside class="box filters">
+      <div class="bar"><h2>Your profile</h2><button class="plain" id="edit" aria-expanded="true" aria-controls="profile">Hide</button></div>
+      <div id="summary" hidden></div>
+      <div id="profile">
+        <p id="note">Check your details. You can edit anything.</p>
+        <label>Target role<select id="role"><option value="">All roles</option></select></label>
+        <label>Level<select id="level"><option value="">Any level</option><option>Early career</option><option>Senior</option><option>Lead / staff</option></select></label>
+        <label>Location<input type="search" id="place" placeholder="City, country or region" autocomplete="off"></label>
+        <label class="inline"><input id="remote" type="checkbox"> Remote listings only</label>
+        <label>Skills<select id="add"><option value="">+ Add a skill</option></select></label>
+        <div id="chips"></div>
+      </div>
+    </aside>
+    <div class="list">
+      <div class="bar controls"><input id="search" type="search" placeholder="Search title or employer" aria-label="Search title or employer" autocomplete="off"><button id="saved" aria-pressed="false">Saved · 0</button></div>
+      <div id="tiers" class="tabs"></div>
+      <div class="bar totals"><small id="count" aria-live="polite"></small><button class="plain" id="clearFilters">Reset filters</button></div>
+      <div id="cards"></div>
+      <button id="more" hidden>Show more ↓</button>
+    </div>
+  </div>
+</section>
+<footer>
+  <span>Public listings via Ashby · {{ companies }} employers{% if busy %} · Refresh in progress{% endif %}</span>
+  <details><summary>How it works</summary>
+  <p>Roles, seniority and skill mentions are compared in English with simple rules. Strong usually means the role matches and two or more skills overlap. Medium and Low need closer review. Skills in a posting may be optional. Always check location, work authorization and current availability with the employer.</p>
+  <p>Your CV is read on this device. We keep detected skills, preferences and saved jobs in tab memory until you clear or reload. This app fetches public job data independently of your CV. Opening a posting visits the employer’s hiring site.</p></details>
+</footer>
+<script id="data" type="application/json">{{ {'jobs':jobs,'vocabulary':skills}|tojson }}</script>
+<script type="module" src="{{ url_for('static',filename='app.mjs') }}"></script>
+{% endif %}
+</main>
+</body></html>
