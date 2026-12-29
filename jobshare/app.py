@@ -67,11 +67,12 @@ def create(feed, validate, *, secret, host, secure=True, prefix="/"):
             if not validate(value):
                 return render_template("enter.html", error=True), 403
             session.clear()
-            session["invite"] = value
+            # The signing key is unique to this launch. Never copy the
+            # reusable launch link into the browser's signed session.
+            session["authorized"] = True
             return redirect(url_for("home"), 303)
         session.setdefault("csrf", secrets.token_urlsafe(24))
-        if not validate(session.get("invite", "")):
-            session.pop("invite", None)
+        if session.get("authorized") is not True:
             return render_template("enter.html", error=False)
         g.matcher = True
         jobs, busy = feed.snapshot()

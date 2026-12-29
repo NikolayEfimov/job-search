@@ -2,6 +2,7 @@
 
 import hmac
 import secrets
+import tempfile
 import threading
 import webbrowser
 from pathlib import Path
@@ -26,11 +27,18 @@ def main():
     server = make_server("127.0.0.1", 0, app, threaded=True)
     app.config["SESSION_COOKIE_NAME"] = f"jobsearch_{server.server_port}"
     url = f"http://127.0.0.1:{server.server_port}/#join={key}"
-    private = path / f"open-{server.server_port}.txt"
-    with private.open("x") as f:
-        private.chmod(0o600)
-        f.write(url)
+    private = None
     try:
+        # Create with private permissions, even if a previous run crashed.
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            dir=path,
+            prefix=f"open-{server.server_port}-",
+            suffix=".txt",
+            delete=False,
+        ) as f:
+            private = Path(f.name)
+            f.write(url)
         print(
             "Opening Job Search. If needed, use the local link in",
             private,
@@ -40,7 +48,8 @@ def main():
         server.serve_forever()
     finally:
         server.server_close()
-        private.unlink(missing_ok=True)
+        if private is not None:
+            private.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

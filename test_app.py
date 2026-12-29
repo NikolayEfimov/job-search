@@ -1,12 +1,17 @@
 """Offline tests. All accounts, CV text and job examples here are synthetic."""
 
+import gzip
+import json
 import re
+import tempfile
+import time
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from jobshare.app import create
 from jobshare.catalog import parse, tags
-from jobshare.feed import DAY, merge
+from jobshare.feed import DAY, Feed, merge
 
 
 def example():
@@ -61,6 +66,47 @@ class CatalogTests(unittest.TestCase):
             "absent", merge(missed, {"one": {"title": "Back"}}, 3 * DAY)["one"]
         )
 
+    @patch("jobshare.feed.threading.Thread")
+    def test_unusable_cache_starts_refresh(self, thread):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "boards.gz"
+            for data in (
+                b"bad gzip",
+                gzip.compress(b"[]"),
+                gzip.compress(b'{"example":{"key":null}}'),
+                gzip.compress(b'{"removed":{}}'),
+            ):
+                path.write_bytes(data)
+                self.assertEqual(Feed(path).snapshot(), ([], True))
+            self.assertEqual(thread.return_value.start.call_count, 4)
+            with (
+                patch("jobshare.feed.CACHE_LIMIT", 4),
+                patch("jobshare.feed.json.loads") as load,
+            ):
+                self.assertEqual(Feed(path).snapshot(), ([], True))
+                load.assert_not_called()
+
+    @patch("jobshare.feed.threading.Thread")
+    def test_cache_retains_only_safe_fresh_rows(self, thread):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "boards.gz"
+            now = time.time()
+            rows = merge({}, parse("example", {"jobs": [example()]}), now)
+            item = next(iter(rows.values()))
+            bad = "https://other.invalid/example/0123456789ab"
+            catalog = {
+                "example": {
+                    item["url"]: dict(item, company="Wrong", extra="omit"),
+                    bad: dict(item, url=bad),
+                    "broken": {"seen": "bad date"},
+                }
+            }
+            path.write_bytes(gzip.compress(json.dumps(catalog).encode()))
+            self.assertEqual(Feed(path).snapshot(), ([item], False))
+            thread.assert_not_called()
+            with patch("jobshare.feed.time.time", return_value=now + 7 * DAY):
+                self.assertEqual(Feed(path).snapshot(), ([], True))
+
     def test_authorization_and_escaping(self):
         class Fixture:
             def snapshot(self):
@@ -95,6 +141,8 @@ class CatalogTests(unittest.TestCase):
             ).status_code,
             303,
         )
+        with client.session_transaction() as state:
+            self.assertEqual(dict(state), {"authorized": True})
         response = client.get("/")
         self.assertIn("Your matches", response.text)
         self.assertNotIn("<img src=x>", response.text)

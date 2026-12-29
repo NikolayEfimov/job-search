@@ -86,3 +86,12 @@ test("uncertain roles do not become strong", () => {
   });
   assert.equal(result.group, "Low");
 });
+
+test("reject unreadable and oversized CVs before matching", async () => {
+  const { readCV } = await import("./jobshare/static/files.mjs");
+  const file = (name, data) => new File([data], name);
+  await assert.rejects(readCV(file("broken.docx", "invalid")));
+  await assert.rejects(readCV(file("binary.txt", "text\0data")));
+  await assert.rejects(readCV(file("large.txt", new Uint8Array(5_000_001))));
+  assert.equal(await readCV(file("fresh.txt", "Sample CV")), "Sample CV");
+});

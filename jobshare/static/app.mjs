@@ -225,6 +225,7 @@ function reportError() {
     "Couldn’t read this file. Use a text-based PDF, DOCX or TXT, paste text or choose skills manually.";
 }
 async function openFile(file) {
+  $("file").value = "";
   if (reading || !file) return;
   if (file.size > 5000000) {
     $("status").textContent = "Choose a file under 5 MB.";
@@ -240,7 +241,6 @@ async function openFile(file) {
   } catch {
     reportError();
   } finally {
-    $("file").value = "";
     reading = false;
     document
       .querySelectorAll("#start button")

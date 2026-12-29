@@ -1,4 +1,5 @@
 const limit = 5_000_000;
+const textLimit = 160_000;
 const decoder = new TextDecoder("utf-8", { fatal: true });
 async function docx(bytes) {
   // Read only word/document.xml. Bound both compressed and expanded bytes.
@@ -33,6 +34,8 @@ async function docx(bytes) {
       )
         throw Error();
       const start = offset + 30 + u16(offset + 26) + u16(offset + 28);
+      if (start + size > u32(end + 16) || (method === 0 && size !== unpacked))
+        throw Error();
       let xml = bytes.slice(start, start + size);
       if (method === 8) {
         const reader = new Blob([xml])
@@ -57,12 +60,20 @@ async function docx(bytes) {
       if (/<!DOCTYPE|<!ENTITY/i.test(text)) throw Error();
       const doc = new DOMParser().parseFromString(text, "application/xml");
       if (doc.querySelector("parsererror")) throw Error();
-      return Array.from(doc.getElementsByTagNameNS("*", "p"), (p) =>
-        Array.from(
-          p.getElementsByTagNameNS("*", "t"),
-          (t) => t.textContent,
-        ).join(""),
-      ).join("\n");
+      // Visit each text run once, even inside nested paragraphs and text boxes.
+      let output = "";
+      let paragraph = null;
+      for (const run of doc.getElementsByTagNameNS("*", "t")) {
+        if (run.childElementCount) throw Error();
+        let parent = run.parentElement;
+        while (parent && parent.localName !== "p") parent = parent.parentElement;
+        if (!parent) continue;
+        if (paragraph && parent !== paragraph) output += "\n";
+        paragraph = parent;
+        output += run.textContent.slice(0, textLimit - output.length);
+        if (output.length >= textLimit) break;
+      }
+      return output;
     }
     i += 46 + length + u16(i + 30) + u16(i + 32);
   }
@@ -86,17 +97,26 @@ async function pdf(bytes) {
   try {
     const doc = await task.promise;
     if (doc.numPages > 30) throw Error();
-    const pages = [];
+    let output = "";
     for (let i = 1; i <= doc.numPages; i++) {
       const page = await doc.getPage(i);
-      pages.push(
-        (await page.getTextContent()).items
-          .map((item) => item.str || "")
-          .join(" "),
-      );
+      const reader = page.streamTextContent().getReader();
+      let separator = i === 1 ? "" : "\n";
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        for (const item of value.items) {
+          output += separator + (item.str || "").slice(0, textLimit - output.length);
+          if (output.length >= textLimit) {
+            await reader.cancel();
+            return output.slice(0, textLimit);
+          }
+          separator = " ";
+        }
+      }
       page.cleanup();
     }
-    return pages.join("\n");
+    return output;
   } finally {
     clearTimeout(timer);
     await task.destroy();

@@ -6,13 +6,56 @@ import os
 import tempfile
 import threading
 import time
+import zlib
+from datetime import date
 from pathlib import Path
 
 import httpx
 
-from .catalog import BOARDS, parse
+from .catalog import BOARDS, SKILLS, parse, posting
 
 DAY = 86400
+CACHE_LIMIT = 32_000_000
+
+
+def restore(path, now):
+    """Treat the on-disk snapshot as untrusted input, just like live boards."""
+    with gzip.open(path, "rb") as file:
+        data = file.read(CACHE_LIMIT + 1)
+    if len(data) > CACHE_LIMIT:
+        raise ValueError("Cache too large")
+    catalog = json.loads(data)
+    if not isinstance(catalog, dict):
+        raise ValueError("Invalid catalog")
+    cleaned: dict = {}
+    for board, rows in catalog.items():
+        if board not in BOARDS or not isinstance(rows, dict):
+            continue
+        for url, item in rows.items():
+            try:
+                seen = item["seen"]
+                if not now - 7 * DAY < seen <= now:
+                    continue
+                job = posting(
+                    board, item["title"], item["location"], item["url"], None, ""
+                )
+                skills = item["skills"]
+                if (
+                    url != job["url"]
+                    or not isinstance(skills, list)
+                    or len(skills) > 35
+                    or any(skill not in SKILLS for skill in skills)
+                ):
+                    continue
+                if item["date"] != "":
+                    job["date"] = date.fromisoformat(item["date"]).isoformat()
+                job.update(skills=skills, seen=seen)
+                if "absent" in item and seen <= item["absent"] <= now:
+                    job["absent"] = item["absent"]
+                cleaned.setdefault(board, {})[url] = job
+            except (KeyError, ValueError, TypeError, AttributeError, OverflowError):
+                continue
+    return cleaned
 
 
 def merge(old, incoming, now):
@@ -41,16 +84,12 @@ class Feed:
         with self.lock:
             if not self.loaded:
                 try:
-                    with gzip.open(self.path, "rt") as file:
-                        self.cache = json.load(file)
-                    self.next = min(self.path.stat().st_mtime, now) + DAY
-                except (OSError, ValueError, EOFError):
+                    self.cache = restore(self.path, now)
+                    if self.cache:
+                        self.next = min(self.path.stat().st_mtime, now) + DAY
+                except (OSError, ValueError, EOFError, RecursionError, zlib.error):
                     self.cache = {}
-                self.initial = not self.cache or all(
-                    now - r["seen"] >= 7 * DAY
-                    for rows in self.cache.values()
-                    for r in rows.values()
-                )
+                self.initial = not self.cache
                 self.loaded = True
             if now >= self.next and not self.busy:
                 self.busy = True
@@ -92,6 +131,7 @@ class Feed:
                         AttributeError,
                         KeyError,
                         OverflowError,
+                        RecursionError,
                     ):
                         continue
                     with self.lock:
@@ -103,15 +143,13 @@ class Feed:
             if ok:
                 self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
                 with tempfile.NamedTemporaryFile(
-                    dir=self.path.parent, delete=False
+                    dir=self.path.parent, delete_on_close=False
                 ) as tmp:
                     tmp.write(
                         gzip.compress(json.dumps(self.cache).encode(), compresslevel=3)
                     )
-                try:
+                    tmp.close()
                     os.replace(tmp.name, self.path)
-                finally:
-                    Path(tmp.name).unlink(missing_ok=True)
         except (OSError, httpx.HTTPError):
             pass
         finally:
