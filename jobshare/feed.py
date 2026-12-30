@@ -12,7 +12,7 @@ from pathlib import Path
 
 import httpx
 
-from .catalog import BOARDS, SKILLS, parse, posting
+from .catalog import BOARDS, SKILLS, WORKPLACES, parse, posting, valid_places
 
 DAY = 86400
 CACHE_LIMIT = 32_000_000
@@ -39,6 +39,18 @@ def restore(path, now):
                 job = posting(
                     board, item["title"], item["location"], item["url"], None, ""
                 )
+                if "workplace" in item:
+                    workplace = item["workplace"]
+                    alternatives = item["alternatives"]
+                    if workplace not in (
+                        *WORKPLACES.values(),
+                        "Unspecified",
+                    ) or not valid_places(alternatives):
+                        continue
+                    job.update(workplace=workplace, alternatives=alternatives)
+                else:
+                    # Older releases added a misleading suffix to hybrid listings.
+                    job["location"] = job["location"].removesuffix(" · Remote").strip()
                 skills = item["skills"]
                 if (
                     url != job["url"]
@@ -85,11 +97,19 @@ class Feed:
             if not self.loaded:
                 try:
                     self.cache = restore(self.path, now)
-                    if self.cache:
+                    if self.cache and all(
+                        "workplace" in item
+                        for rows in self.cache.values()
+                        for item in rows.values()
+                    ):
                         self.next = min(self.path.stat().st_mtime, now) + DAY
                 except (OSError, ValueError, EOFError, RecursionError, zlib.error):
                     self.cache = {}
-                self.initial = not self.cache
+                self.initial = not self.cache or self.next == 0
+                for rows in self.cache.values():
+                    for item in rows.values():
+                        if "workplace" not in item:
+                            item.update(workplace="Unspecified", alternatives=[])
                 self.loaded = True
             if now >= self.next and not self.busy:
                 self.busy = True

@@ -4,9 +4,15 @@ Compare your CV with current openings from 38 employer boards. The app runs on y
 
 ![Job Search showing a file picker and a paste option](docs/start.png)
 
-## Start in one command
+## Get started
 
-Install [Python 3.12 or later](https://www.python.org/downloads/). Download this repository from **Code → Download ZIP** and extract it, or clone it with Git. Open a terminal in the folder containing `start.py`.
+1. Install [Python 3.12 or later](https://www.python.org/downloads/).
+2. [Download the ZIP](https://github.com/NikolayEfimov/job-search/archive/refs/heads/main.zip) and extract the whole folder.
+3. On macOS, double-click **Start Job Search.command**. On Windows, double-click **Start Job Search.cmd**. Leave the window open while you search. The app opens in your browser.
+
+### Using a terminal
+
+On Linux, or if your system blocks the launcher or drops its executable permission, open a terminal in the extracted folder containing `start.py` and run the command below.
 
 **macOS or Linux**
 
@@ -27,13 +33,13 @@ If the tab does not open, use the local link file named in the terminal. That li
 ## Find a match
 
 1. Choose a text-based PDF, DOCX or TXT file up to 5 MB. You can also paste text or select a role and skills manually. For scans, protected documents or PDFs over 30 pages, paste the text instead.
-2. Check the detected role, level and skills. Edit any mistakes. The dictionary and title patterns work best for English CVs. Filter by location or remote status and search by title or employer.
+2. Check the detected role, level and skills. Edit any mistakes. The dictionary and title patterns work best for English CVs. Filter by location and workplace, then search by title or employer. Location covers the main and additional offices, with aliases such as UK and US and common city names. The workplace filter uses the employer’s explicit Remote, Hybrid or On-site category. Missing or conflicting categories appear as Unspecified.
 3. Review **Strong**, **Medium** and **Low** matches. Expand **Why this match?** to see additional skills mentioned in a listing. **Save** keeps a shortlist for this tab. **View on Ashby** opens the original posting.
 4. Choose **Clear & start over** or reload to remove your profile and saved list.
 
 ## How matching works
 
-The matcher uses English title patterns and a fixed skill vocabulary. It orders jobs by role family, overlapping skills, title keywords and level. Within the same score it prefers newer publication dates. A close role and at least two overlapping skills can produce a Strong match. A known mismatch in seniority or a different programming language in the title limits the ranking. A missing publication date stays unknown.
+The matcher looks for a level next to your detected job title. It uses English title patterns and a fixed skill vocabulary. Data analysis, data engineering, data science and quantitative roles are separate choices. Choose All roles to widen a narrow search. It orders jobs by role family, overlapping skills, title keywords and level. Within the same score it prefers newer publication dates. Strong requires the same role family, two or more relevant skills and enough overlap with the posting. Adjacent roles can reach Medium. Early-career profiles need explicit early-career evidence for Strong. A known mismatch in seniority or a different programming language in the title limits the ranking. A missing publication date stays unknown.
 
 The categories help prioritize reading. They cannot establish whether a skill is required, whether you meet every qualification, or where a company can employ you. Remote jobs may be restricted to a particular country. The default boards lean toward technology companies and include non-engineering roles. Check the employer listing before applying.
 

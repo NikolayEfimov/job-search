@@ -58,9 +58,9 @@
       <div id="profile">
         <p id="note">Check your details. You can edit anything.</p>
         <label>Target role<select id="role"><option value="">All roles</option></select></label>
-        <label>Level<select id="level"><option value="">Any level</option><option>Early career</option><option>Senior</option><option>Lead / staff</option></select></label>
+        <label>Level<select id="level"><option value="">Any level</option><option>Early career</option><option>Mid-level</option><option>Senior</option><option>Lead / staff</option></select></label>
         <label>Location<input type="search" id="place" placeholder="City, country or region" autocomplete="off"></label>
-        <label class="inline"><input id="remote" type="checkbox"> Remote listings only</label>
+        <label>Workplace<select id="workplace"><option value="">All workplaces</option><option>Remote</option><option>Hybrid</option><option>On-site</option><option>Unspecified</option></select></label>
         <label>Skills<select id="add"><option value="">+ Add a skill</option></select></label>
         <div id="chips"></div>
       </div>
@@ -75,9 +75,9 @@
   </div>
 </section>
 <footer>
-  <span>Public listings via Ashby · {{ companies }} employers{% if busy %} · Refresh in progress{% endif %}</span>
+  <span>Public listings via Ashby · {{ companies }} employers{% if busy %} · Partial results · Reload for new jobs (clears this tab){% endif %}</span>
   <details><summary>How it works</summary>
-  <p>Roles, seniority and skill mentions are compared in English with simple rules. Strong usually means the role matches and two or more skills overlap. Medium and Low need closer review. Skills in a posting may be optional. Always check location, work authorization and current availability with the employer.</p>
+  <p>Roles, seniority and skill mentions are compared in English with simple rules. Strong requires the same role family, at least two relevant skills and no known level or title technology conflict. Workplace comes from the employer’s explicit classification. Missing or conflicting workplace information appears as Unspecified. Medium and Low need closer review. Skills in a posting may be optional. Always check location, work authorization and current availability with the employer.</p>
   <p>Your CV is read on this device. We keep detected skills, preferences and saved jobs in tab memory until you clear or reload. This app fetches public job data independently of your CV. Opening a posting visits the employer’s hiring site.</p></details>
 </footer>
 <script id="data" type="application/json">{{ {'jobs':jobs,'vocabulary':skills}|tojson }}</script>

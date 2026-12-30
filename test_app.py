@@ -32,14 +32,82 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(posting["date"], "")
         self.assertEqual(posting["skills"], ["Figma", "Prototyping"])
         self.assertNotIn("?", posting["url"])
-        self.assertEqual(posting["location"], "Berlin · Remote")
+        self.assertEqual(posting["location"], "Berlin")
+        self.assertEqual(posting["workplace"], "Unspecified")
         self.assertEqual(
-            set(posting), {"title", "company", "location", "skills", "date", "url"}
+            set(posting),
+            {
+                "title",
+                "company",
+                "location",
+                "skills",
+                "date",
+                "url",
+                "workplace",
+                "alternatives",
+            },
         )
         self.assertEqual(
             tags("JavaScript, not a go-to-market role. C++ and C#."),
             ["JavaScript", "C++", "C#"],
         )
+
+    def test_workplace_and_secondary_offices(self):
+        for mode, expected in [
+            (None, "Unspecified"),
+            ("OnSite", "On-site"),
+            ("Hybrid", "Hybrid"),
+            ("Remote", "Remote"),
+        ]:
+            job = dict(
+                example(),
+                workplaceType=mode,
+                isRemote=mode != "Remote",
+                secondaryLocations=[
+                    dict(
+                        location="London",
+                        address={
+                            "postalAddress": {
+                                "addressCountry": "United Kingdom",
+                                "streetAddress": "Private",
+                            }
+                        },
+                    )
+                ],
+            )
+            row = next(iter(parse("example", {"jobs": [job]}).values()))
+            self.assertEqual(row["workplace"], expected)
+            self.assertEqual(row["alternatives"], ["London, United Kingdom"])
+            self.assertEqual(row["location"], "Berlin")
+
+    @patch("jobshare.feed.threading.Thread")
+    def test_old_cache_is_refreshed_without_falsely_showing_remote(self, thread):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "boards.gz"
+            rows = merge({}, parse("example", {"jobs": [example()]}), time.time())
+            old = next(iter(rows.values()))
+            del old["workplace"], old["alternatives"]
+            old["location"] += " · Remote"
+            path.write_bytes(gzip.compress(json.dumps({"example": rows}).encode()))
+            jobs, busy = Feed(path).snapshot()
+            self.assertTrue(busy)
+            thread.return_value.start.assert_called_once()
+            self.assertEqual(jobs[0]["location"], "Berlin")
+            self.assertEqual(jobs[0]["workplace"], "Unspecified")
+
+    def test_conflicting_location_does_not_promise_fully_remote(self):
+        for location, expected in [
+            ("Hybrid - Japan", "Unspecified"),
+            ("London", "Remote"),
+        ]:
+            job = dict(
+                example(),
+                title="Hybrid Cloud Engineer",
+                workplaceType="Remote",
+                location=location,
+            )
+            row = next(iter(parse("example", {"jobs": [job]}).values()))
+            self.assertEqual(row["workplace"], expected)
 
     def test_shape_identity_and_paging(self):
         job = example()

@@ -74,6 +74,36 @@ def posting(board, title, location, url, published, description):
     )
 
 
+WORKPLACES = {"Remote": "Remote", "Hybrid": "Hybrid", "OnSite": "On-site"}
+
+
+def place_label(site):
+    """Keep only public city, region and country. Never include a street address."""
+    label = (site.get("location") or "").strip()
+    address = (site.get("address") or {}).get("postalAddress") or {}
+    for key in ("addressLocality", "addressRegion", "addressCountry"):
+        part = (address.get(key) or "").strip()
+        if part and not re.search(
+            r"(?<!\w)" + re.escape(part) + r"(?!\w)", label, re.I
+        ):
+            label = f"{label}, {part}" if label else part
+    return label
+
+
+def valid_places(places):
+    return (
+        isinstance(places, list)
+        and len(places) <= 100
+        and all(
+            isinstance(place, str)
+            and 0 < len(place) <= 300
+            and "@" not in place
+            and "://" not in place
+            for place in places
+        )
+    )
+
+
 def parse(board, data):
     jobs = data["jobs"]
     if (
@@ -94,9 +124,23 @@ def parse(board, data):
     for job in jobs:
         if job.get("isListed", True) is not True:
             continue
-        location = job["location"] or ""
-        if job.get("isRemote") and "remote" not in location.lower():
-            location += " · Remote"
+        if "location" not in job:
+            raise ValueError("Missing job location field")
+        # Ashby also sets isRemote for hybrid jobs.
+        workplace = WORKPLACES.get(job.get("workplaceType"), "Unspecified")
+        sites = [job, *(job.get("secondaryLocations") or [])]
+        labels = [place_label(site) for site in sites]
+        places = list(dict.fromkeys(label for label in labels if label))
+        # A conflicting office label makes fully remote eligibility uncertain.
+        # Avoid scanning titles here, e.g. "Hybrid Cloud" is a product.
+        if workplace == "Remote" and any(
+            re.search(r"\b(?:hybrid|on[ -]?site|in[ -]?office)\b", label, re.I)
+            for label in places
+        ):
+            workplace = "Unspecified"
+        if not valid_places(places):
+            raise ValueError("Invalid public locations")
+        location = places[0] if places else ""
         fragments = sections(job.get("descriptionPlain") or "")
         body = " ".join(
             s
@@ -110,6 +154,7 @@ def parse(board, data):
         item = posting(
             board, job["title"], location, job["jobUrl"], job.get("publishedAt"), body
         )
+        item.update(workplace=workplace, alternatives=places[1:])
         if item["url"] in output or item["url"].split("/")[-1] != job["id"]:
             raise ValueError("Repeated or inconsistent posting")
         output[item["url"]] = item

@@ -25,6 +25,25 @@ for (const [role] of roles) $("role").add(new Option(role));
 for (const skill of Object.keys(vocabulary).sort())
   $("add").add(new Option(skill));
 
+function plural(count, noun) {
+  return count + " " + noun + (count === 1 ? "" : "s");
+}
+// Shorten repeated office labels for display only. Keep the full employer
+// location searchable, including state codes and alternate country names.
+function displayPlace(label, workplace) {
+  let text = label
+    .replace(/^US - (?=.+, United States$)/i, "")
+    .replace(/^UK - (?=.+, United Kingdom$)/i, "")
+    .replace(/New York, NY \(HQ\), New York City/i, "New York City (HQ)")
+    .replace(/, CA, California\b/g, ", California")
+    .replace(/, WA, Washington\b/g, ", Washington");
+  if (workplace === "Remote")
+    text = text
+      .replace(/^Remote\b[ ,:–—-]*/i, "")
+      .replace(/\s*\(Remote\)$/i, "");
+  return text;
+}
+
 function card(j) {
   const c = el("article", "", "box job");
   const top = el("div", "", "bar");
@@ -40,12 +59,26 @@ function card(j) {
   const meta = el(
     "p",
     [
-      j.location || "Location not specified",
+      displayPlace(j.matchedPlace || j.location, j.workplace),
+      j.workplace === "Unspecified" ? "Workplace unspecified" : j.workplace,
       j.date ? "Posted " + j.date : "Posting date unknown",
-    ].join(" · "),
+    ]
+      .filter(Boolean)
+      .join(" · "),
     "meta",
   );
   c.append(top, title, meta);
+  if (j.alternatives.length) {
+    const other = [j.location, ...j.alternatives].filter(
+      (place) => place !== (j.matchedPlace || j.location),
+    );
+    const places = el("details");
+    places.append(
+      el("summary", plural(other.length, "other location")),
+      el("p", other.join(" · ")),
+    );
+    c.append(places);
+  }
   const badges = el("div", "", "matches");
   for (const s of j.hits.slice(0, 7)) badges.append(el("span", s));
   if (j.hits.length > 7) badges.append(el("small", "+" + (j.hits.length - 7)));
@@ -55,7 +88,7 @@ function card(j) {
   const detail = [
     j.same ? "Same role family" : j.field || "Role unclear",
     j.tier || "Level unspecified",
-    j.hits.length + " overlapping skills",
+    plural(j.hits.length, "overlapping skill"),
   ];
   reason.append(el("p", detail.join(" · ")));
   if (j.missing.length)
@@ -106,9 +139,18 @@ function render() {
     skills: [...skills],
     level: $("level").value,
     place: $("place").value,
-    remote: $("remote").checked,
+    workplace: $("workplace").value,
     word: $("search").value,
   };
+  $("summary").textContent = [
+    p.role || "All roles",
+    p.level,
+    p.place,
+    p.workplace,
+    plural(skills.size, "skill"),
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const results = rank(jobs, p);
   const pool = onlySaved
     ? [...saved]
@@ -147,19 +189,27 @@ function render() {
   $("more").hidden = shown.length <= limit;
   $("count").textContent = onlySaved
     ? "Saved in this tab"
-    : shown.length +
-      " roles · " +
-      new Set(shown.map((j) => j.company)).size +
-      " employers";
+    : plural(shown.length, "role") +
+      " · " +
+      plural(new Set(shown.map((j) => j.company)).size, "employer");
   if (!shown.length) {
     const c = el("div", "", "box");
     c.append(
-      el("h2", onlySaved ? "No saved roles yet" : "No matches yet"),
+      el(
+        "h2",
+        onlySaved
+          ? "No saved roles yet"
+          : !p.role && !skills.size
+            ? "Choose a role or skill to start"
+            : "No matches yet",
+      ),
       el(
         "p",
         onlySaved
           ? "Use Save on a role to keep it here."
-          : "Try a different role or location, or add skills. Titles and locations use the employer’s wording.",
+          : !p.role && !skills.size
+            ? "Use Your profile to tell us what you’re looking for."
+            : "Try another location, reset filters or add a skill.",
       ),
     );
     $("cards").append(c);
@@ -269,7 +319,7 @@ $("drop").ondrop = (e) => {
   $("drop").classList.remove("over");
   openFile(e.dataTransfer.files[0]);
 };
-for (const id of ["role", "level", "place", "remote", "search"])
+for (const id of ["role", "level", "place", "workplace", "search"])
   $(id).oninput = refresh;
 $("add").onchange = () => {
   if ($("add").value) skills.add($("add").value);
@@ -279,7 +329,7 @@ $("add").onchange = () => {
 $("clearFilters").onclick = () => {
   $("place").value = "";
   $("search").value = "";
-  $("remote").checked = false;
+  $("workplace").value = "";
   refresh();
 };
 $("edit").onclick = () => {
@@ -287,15 +337,6 @@ $("edit").onclick = () => {
   $("edit").textContent = $("profile").hidden ? "Edit" : "Hide";
   $("edit").setAttribute("aria-expanded", String(!$("profile").hidden));
   $("summary").hidden = !$("profile").hidden;
-  $("summary").textContent = [
-    $("role").value || "All roles",
-    $("level").value,
-    $("place").value,
-    $("remote").checked ? "Remote" : "",
-    skills.size + " skills",
-  ]
-    .filter(Boolean)
-    .join(" · ");
 };
 $("more").onclick = () => {
   limit += 12;
@@ -311,7 +352,7 @@ $("reset").onclick = () => {
   skills.clear();
   for (const id of ["role", "level", "place", "search", "cv", "file", "add"])
     $(id).value = "";
-  $("remote").checked = false;
+  $("workplace").value = "";
   for (const id of ["chips", "cards", "tiers", "count", "note"])
     $(id).replaceChildren();
   $("results").hidden = true;

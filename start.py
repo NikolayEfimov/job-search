@@ -91,7 +91,11 @@ def main():
         )
         marker.write_text(digest)
     if Path(sys.prefix).resolve() != ENV.resolve():
-        os.execv(str(PYTHON), [str(PYTHON), str(ROOT / "start.py")])
+        command = [str(PYTHON), str(ROOT / "start.py")]
+        if os.name == "nt":
+            # Keep the double-click launcher open for the lifetime of the app.
+            raise SystemExit(subprocess.run(command).returncode)
+        os.execv(str(PYTHON), command)
     install_viewer()
     from jobshare.launch import main as launch
 
